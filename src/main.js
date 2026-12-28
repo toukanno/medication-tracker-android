@@ -1,6 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { SplashScreen } from '@capacitor/splash-screen';
-import { state, save, load } from './store.js';
+import { state, save, load, todayStr } from './store.js';
 import { rescheduleAll } from './notifications.js';
 import { renderToday } from './views/today.js';
 import { renderMedications } from './views/medications.js';
@@ -24,8 +24,10 @@ const VIEWS = {
 };
 
 let currentView = 'today';
+let renderedDate = todayStr();
 
 function render() {
+  renderedDate = todayStr();
   const view = VIEWS[currentView];
   root.innerHTML = '';
 
@@ -83,6 +85,11 @@ function pad(n) { return String(n).padStart(2, '0'); }
 
 window.addEventListener('beforeunload', save);
 render();
+
+// 日付をまたいでアプリを開き直したとき、前日の「服用済」が残らないように描き直す
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && todayStr() !== renderedDate) render();
+});
 
 if (Capacitor.isNativePlatform()) {
   requestAnimationFrame(() => {
