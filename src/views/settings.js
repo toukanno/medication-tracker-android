@@ -1,5 +1,5 @@
 import { state, setTheme, clearAll, save } from '../store.js';
-import { notificationsAvailable, setEnabled as setNotificationsEnabled } from '../notifications.js';
+import { notificationsAvailable, rescheduleAll, setEnabled as setNotificationsEnabled } from '../notifications.js';
 
 const THEMES = [
   { key: 'blue',   label: 'ブルー' },
@@ -120,6 +120,8 @@ export function renderSettings(root, { rerender }) {
       }
       save();
       rerender();
+      // 取り込んだ薬に合わせて通知を作り直す（古い薬の通知が残らないように）
+      rescheduleAll().catch(() => {});
       alert('インポートしました');
     } catch (err) {
       alert('インポートに失敗しました: ' + err.message);
@@ -129,6 +131,8 @@ export function renderSettings(root, { rerender }) {
     if (confirm('全データを削除します。よろしいですか？')) {
       clearAll();
       rerender();
+      // 削除した薬の通知が鳴り続けないように、予約済みの通知も取り消す
+      rescheduleAll().catch(() => {});
     }
   });
   root.appendChild(dataCard);
@@ -145,11 +149,13 @@ export function renderSettings(root, { rerender }) {
 }
 
 const TIME_RE = /^\d{2}:\d{2}$/;
+// id は HTML 属性やセレクタにそのまま入るので、アプリが生成する形（英数字）だけ受け付ける
+const ID_RE = /^[A-Za-z0-9_-]+$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 function isValidMedication(m) {
   return m && typeof m === 'object'
-    && typeof m.id === 'string' && m.id.length > 0
+    && typeof m.id === 'string' && ID_RE.test(m.id)
     && typeof m.name === 'string'
     && Array.isArray(m.times)
     && m.times.every(t => typeof t === 'string' && TIME_RE.test(t));
